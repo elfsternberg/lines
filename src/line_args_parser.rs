@@ -18,7 +18,7 @@ enum Token {
     Eof,
 }
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct ParseError(String);
 
 impl Display for ParseError {
@@ -26,6 +26,8 @@ impl Display for ParseError {
         write!(f, "{}", self.0)
     }
 }
+
+impl std::error::Error for ParseError {}
 
 fn lex_number<T: Iterator<Item = char>>(c: char, iter: &mut Peekable<T>) -> usize {
     // This will be developer error if it fails, so it's correct to panic.
@@ -151,7 +153,12 @@ impl Parser {
 }
 
 pub fn parse_line_ranges(input: &str) -> Result<Vec<Range<usize>>, ParseError> {
-    let tokens = match lex(input) {
+    let start = if input.chars().nth(0) == Some('-') {
+        1
+    } else {
+        0
+    };
+    let tokens = match lex(&input[start..]) {
         Ok(tokens) => tokens,
         Err(s) => {
             return Err(ParseError(s));

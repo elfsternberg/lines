@@ -1,3 +1,4 @@
+use crate::line_args_parser::parse_line_ranges;
 use clap::Parser;
 use std::range::Range;
 
@@ -28,19 +29,20 @@ pub struct Args {
         long = "nulls",
         help = "Separate output lines with nulls instead of newlines"
     )]
-    zero: bool,
+    pub zero: bool,
 
     /// Lines to print: -N, -N,M, -N:M, -N+K (comma-separated)
     #[arg(
         allow_hyphen_values = true,
-        value_parser = parse_spec,
+        value_parser = parse_line_ranges,
         help = "Lines to output: -N for one line, -N,M for different lines, -N:M for a range, -N+K for a sequence"
     )]
-    spec: Vec<Range>, // or a newtype wrapping Vec<RangeInclusive<usize>>
+    pub ranges: Vec<Range<usize>>, // or a newtype wrapping Vec<RangeInclusive<usize>>
 
     #[arg(
         value_name = "FILE",
         help="Input file(s)",
+        last=true,
         num_args = 1..,
         default_values_t = vec![String::from("-")]
     )]
