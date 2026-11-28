@@ -30,27 +30,45 @@ impl Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-fn lex_number<T: Iterator<Item = char>>(c: char, iter: &mut Peekable<T>) -> usize {
-    // This will be developer error if it fails, so it's correct to panic.
-    let mut number = c
-        .to_string()
-        .parse::<usize>()
-        .expect("Expected a numeral here");
-    while let Some(Ok(digit)) = iter.peek().map(|c| c.to_string().parse::<usize>()) {
-        number = number * 10 + digit;
-        iter.next();
-    }
-    number
+#[derive(Clone, Debug)]
+pub struct Span {
+    start: usize,
+    end: Option<usize>,
 }
 
-fn lex(input: &str) -> Result<Vec<Token>, String> {
+fn lex_number<T: Iterator<Item = char>>(
+    c: char,
+    it: &mut Peekable<T>,
+) -> Result<usize, ParseError> {
+    let mut number = String::new();
+    number.push(c);
+
+    while let Some(c) = it.peek() {
+        match c.to_digit(10) {
+            Some(_) => {
+                number.push(*c);
+            }
+            None => break,
+        }
+        it.next();
+    }
+    match number.parse::<usize>() {
+        Ok(n) => Ok(n),
+        Err(_) => Err(ParseError(format!(
+            "could not parse {:?} as a number",
+            number
+        ))),
+    }
+}
+
+fn lex(input: &str) -> Result<Vec<Token>, ParseError> {
     let mut result = Vec::new();
     let mut it = input.chars().peekable();
     while let Some(&c) = it.peek() {
         match c {
             '0'..='9' => {
                 it.next();
-                let n = lex_number(c, &mut it);
+                let n = lex_number(c, &mut it)?;
                 result.push(Token::Number(n));
             }
             ',' => {
@@ -66,7 +84,7 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 result.push(Token::Ranger);
             }
             _ => {
-                return Err(format!("unexpected character {}", c));
+                return Err(ParseError(format!("unexpected character {}", c)));
             }
         }
     }
@@ -80,6 +98,10 @@ struct Parser {
 
 pub fn to_bounds<T: Clone + Ord, R: RangeBounds<T>>(r: R) -> ERange<T> {
     ERange::new(r.start_bound().cloned(), r.end_bound().cloned())
+}
+
+pub fn span(start: usize, end: Option<usize>) -> Result<Span, ParseError> {
+    Ok(Span { start, end })
 }
 
 impl Parser {
@@ -103,7 +125,7 @@ impl Parser {
         self.pos += 1;
     }
 
-    fn parse_range(&mut self) -> Result<ERange<usize>, ParseError> {
+    fn parse_range(&mut self) -> Result<Span, ParseError> {
         let Token::Number(start) = *self.peek() else {
             return Err(ParseError(format!(
                 "expected a number at start {}",
@@ -114,19 +136,19 @@ impl Parser {
 
         let op = *self.peek();
         match op {
-            Token::Separator | Token::Eof => Ok(to_bounds(start..start + 1)),
+            Token::Separator | Token::Eof => span(start, Some(start + 1)),
             Token::Sequencer => {
                 self.advance();
                 match *self.peek() {
                     Token::Number(end) => {
                         self.advance();
                         if end < start {
-                            Ok(to_bounds(end..start + 1))
+                            span(end, Some(start + 1))
                         } else {
-                            Ok(to_bounds(start..(end + 1)))
+                            span(start, Some(end + 1))
                         }
                     }
-                    Token::Eof => Ok(to_bounds(start..)),
+                    Token::Eof => span(start, None),
                     _ => Err(ParseError(format!("expected a number at end {}", self.pos))),
                 }
             }
@@ -135,7 +157,7 @@ impl Parser {
                 match *self.peek() {
                     Token::Number(end) => {
                         self.advance();
-                        Ok(to_bounds(start..start + end + 1))
+                        span(start, Some(start + end + 1))
                     }
                     _ => Err(ParseError(format!("expected a number at end {}", self.pos))),
                 }
@@ -147,8 +169,8 @@ impl Parser {
         }
     }
 
-    fn parse_ranges(&mut self) -> Result<Vec<ERange<usize>>, ParseError> {
-        let mut ranges = Vec::<ERange<usize>>::new();
+    fn parse_ranges(&mut self) -> Result<Vec<Span>, ParseError> {
+        let mut ranges = Vec::<Span>::new();
         while !self.is_eof() {
             let result = self.parse_range()?;
             ranges.push(result);
@@ -161,15 +183,9 @@ impl Parser {
     }
 }
 
-pub fn parse_line_ranges(input: &str) -> Result<Vec<ERange<usize>>, ParseError> {
+pub fn parse_line_ranges(input: &str) -> Result<Vec<Span>, ParseError> {
     let start = if input.starts_with('-') { 1 } else { 0 };
-    let tokens = match lex(&input[start..]) {
-        Ok(tokens) => tokens,
-        Err(s) => {
-            return Err(ParseError(s));
-        }
-    };
-
+    let tokens = lex(&input[start..])?;
     Parser::new(tokens).parse_ranges()
 }
 
