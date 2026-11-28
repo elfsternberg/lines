@@ -25,7 +25,6 @@ $ lines -5:12,18:20     # Prints lines 5 through 12 (inclusive) and lines 18 thr
 $ lines -5+7,18+2       # Prints lines 5 through 12 and lines 18 through 20
 ```
 
-
 ## Disclaimer
 
 No AI was used to write this code, although wherever Github's Copilot gave out useful advice, I have

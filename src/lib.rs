@@ -84,14 +84,13 @@ pub fn run(args: Args) -> LinesResult<()> {
 
     let mut lines = Lines::new(&ranges, args.zero);
 
-    if args.files.is_empty() {
-        let mut filehandle = Box::new(BufReader::new(io::stdin()));
+    for filename in args.files {
+        let mut filehandle = if filename == "-" {
+            Box::new(BufReader::new(io::stdin()))
+        } else {
+            open(&filename)?
+        };
         lines.run(&mut filehandle)?;
-    } else {
-        for filename in args.files {
-            let filehandle = open(&filename)?;
-            lines.run(filehandle)?;
-        }
     }
     Ok(())
 }

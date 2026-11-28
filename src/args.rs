@@ -1,6 +1,6 @@
 use crate::line_args_parser::parse_line_ranges;
 use clap::Parser;
-use std::range::Range;
+use std::range::{Range, RangeFrom};
 
 const CUSTOM_TEMPLATE: &str = "\
 {before-help}{name} {version}
@@ -34,15 +34,15 @@ pub struct Args {
     /// Lines to print: -N, -N,M, -N:M, -N+K (comma-separated)
     #[arg(
         allow_hyphen_values = true,
+        required = true,
         value_parser = parse_line_ranges,
-        help = "Lines to output: -N for one line, -N,M for different lines, -N:M for a range, -N+K for a sequence"
+        help = "Lines to output: -N for one line, -N,M for different lines, -N:M for a range, -N+K for a sequence",
     )]
-    pub ranges: Vec<Range<usize>>, // or a newtype wrapping Vec<RangeInclusive<usize>>
+    pub ranges: ::std::vec::Vec<Range<usize>>,
 
     #[arg(
         value_name = "FILE",
         help="Input file(s)",
-        last=true,
         num_args = 1..,
         default_values_t = vec![String::from("-")]
     )]

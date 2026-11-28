@@ -1,6 +1,6 @@
 use std::fmt::Display;
 use std::iter::Peekable;
-use std::range::Range;
+use std::ops::{Bound, RangeBounds};
 
 /*
  * number = INTEGER;
@@ -77,6 +77,12 @@ struct Parser {
     tokens: Vec<Token>,
 }
 
+pub type EasyRange<T> = (Bound<T>, Bound<T>);
+
+pub fn to_bounds<T: Clone, R: RangeBounds<T>>(r: R) -> EasyRange<T> {
+    (r.start_bound().cloned(), r.end_bound().cloned())
+}
+
 impl Parser {
     pub fn new(tokens: Vec<Token>) -> Self {
         Self { tokens, pos: 0 }
@@ -98,7 +104,7 @@ impl Parser {
         self.pos += 1;
     }
 
-    fn parse_range(&mut self) -> Result<Range<usize>, ParseError> {
+    fn parse_range(&mut self) -> Result<EasyRange<usize>, ParseError> {
         let Token::Number(start) = *self.peek() else {
             return Err(ParseError(format!(
                 "expected a number at start {}",
@@ -109,27 +115,31 @@ impl Parser {
 
         let op = *self.peek();
         match op {
-            Token::Separator | Token::Eof => Ok(Range {
-                start,
-                end: start + 1,
-            }),
-            Token::Sequencer | Token::Ranger => {
+            Token::Separator | Token::Eof => Ok(to_bounds(start..start + 1)),
+            Token::Sequencer => {
                 self.advance();
-                let Token::Number(end) = *self.peek() else {
-                    return Err(ParseError(format!("expected a number at end {}", self.pos)));
-                };
+                match *self.peek() {
+                    Token::Number(end) => {
+                        self.advance();
+                        if end < start {
+                            Ok(to_bounds(end..start + 1))
+                        } else {
+                            Ok(to_bounds(start..(end + 1)))
+                        }
+                    }
+                    Token::Eof => Ok(to_bounds(start..)),
+                    _ => Err(ParseError(format!("expected a number at end {}", self.pos))),
+                }
+            }
+            Token::Ranger => {
                 self.advance();
-                let [start, end] = if op == Token::Sequencer && end < start {
-                    [end, start]
-                } else {
-                    [start, end]
-                };
-                let end = if op == Token::Sequencer {
-                    end + 1
-                } else {
-                    end + start + 1
-                };
-                Ok(Range { start, end })
+                match *self.peek() {
+                    Token::Number(end) => {
+                        self.advance();
+                        Ok(to_bounds(start..start + end + 1))
+                    }
+                    _ => Err(ParseError(format!("expected a number at end {}", self.pos))),
+                }
             }
             Token::Number(_) => Err(ParseError(format!(
                 "multiple numeric tokens should not be possible at {}",
@@ -138,8 +148,8 @@ impl Parser {
         }
     }
 
-    fn parse_ranges(&mut self) -> Result<Vec<Range<usize>>, ParseError> {
-        let mut ranges = Vec::<Range<usize>>::new();
+    fn parse_ranges(&mut self) -> Result<Vec<EasyRange<usize>>, ParseError> {
+        let mut ranges = Vec::<EasyRange<usize>>::new();
         while !self.is_eof() {
             let result = self.parse_range()?;
             ranges.push(result);
@@ -152,7 +162,7 @@ impl Parser {
     }
 }
 
-pub fn parse_line_ranges(input: &str) -> Result<Vec<Range<usize>>, ParseError> {
+pub fn parse_line_ranges(input: &str) -> Result<Vec<EasyRange<usize>>, ParseError> {
     let start = if input.chars().nth(0) == Some('-') {
         1
     } else {
@@ -218,38 +228,35 @@ mod tests {
     fn parse_one_line() {
         let result = parse_line_ranges("40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [Range { start: 40, end: 41 }]);
+        assert_eq!(result, [to_bounds(40..41)]);
     }
 
     #[test]
     fn parse_two_lines() {
         let result = parse_line_ranges("40,50").unwrap();
         dbg!(&result);
-        assert_eq!(
-            result,
-            [Range { start: 40, end: 41 }, Range { start: 50, end: 51 }]
-        );
+        assert_eq!(result, [to_bounds(40..41), to_bounds(50..51)]);
     }
 
     #[test]
     fn parse_sequence() {
         let result = parse_line_ranges("40:50").unwrap();
         dbg!(&result);
-        assert_eq!(result, [Range { start: 40, end: 51 }]);
+        assert_eq!(result, [to_bounds(40..51)]);
     }
 
     #[test]
     fn parse_reversed_sequence() {
         let result = parse_line_ranges("50:40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [Range { start: 40, end: 51 }]);
+        assert_eq!(result, [to_bounds(40..51)]);
     }
 
     #[test]
     fn parse_range() {
         let result = parse_line_ranges("50+40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [Range { start: 50, end: 91 }]);
+        assert_eq!(result, [to_bounds(50..91)]);
     }
 
     #[test]
@@ -258,11 +265,7 @@ mod tests {
         dbg!(&result);
         assert_eq!(
             result,
-            [
-                Range { start: 50, end: 91 },
-                Range { start: 10, end: 21 },
-                Range { start: 4, end: 5 }
-            ]
+            [to_bounds(50..91), to_bounds(10..21), to_bounds(4..5)]
         );
     }
 }
