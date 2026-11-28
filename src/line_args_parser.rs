@@ -1,6 +1,7 @@
+use crate::erange::ERange;
 use std::fmt::Display;
 use std::iter::Peekable;
-use std::ops::{Bound, RangeBounds};
+use std::ops::RangeBounds;
 
 /*
  * number = INTEGER;
@@ -77,10 +78,8 @@ struct Parser {
     tokens: Vec<Token>,
 }
 
-pub type EasyRange<T> = (Bound<T>, Bound<T>);
-
-pub fn to_bounds<T: Clone, R: RangeBounds<T>>(r: R) -> EasyRange<T> {
-    (r.start_bound().cloned(), r.end_bound().cloned())
+pub fn to_bounds<T: Clone + Ord, R: RangeBounds<T>>(r: R) -> ERange<T> {
+    ERange::new(r.start_bound().cloned(), r.end_bound().cloned())
 }
 
 impl Parser {
@@ -104,7 +103,7 @@ impl Parser {
         self.pos += 1;
     }
 
-    fn parse_range(&mut self) -> Result<EasyRange<usize>, ParseError> {
+    fn parse_range(&mut self) -> Result<ERange<usize>, ParseError> {
         let Token::Number(start) = *self.peek() else {
             return Err(ParseError(format!(
                 "expected a number at start {}",
@@ -148,8 +147,8 @@ impl Parser {
         }
     }
 
-    fn parse_ranges(&mut self) -> Result<Vec<EasyRange<usize>>, ParseError> {
-        let mut ranges = Vec::<EasyRange<usize>>::new();
+    fn parse_ranges(&mut self) -> Result<Vec<ERange<usize>>, ParseError> {
+        let mut ranges = Vec::<ERange<usize>>::new();
         while !self.is_eof() {
             let result = self.parse_range()?;
             ranges.push(result);
@@ -162,12 +161,8 @@ impl Parser {
     }
 }
 
-pub fn parse_line_ranges(input: &str) -> Result<Vec<EasyRange<usize>>, ParseError> {
-    let start = if input.chars().nth(0) == Some('-') {
-        1
-    } else {
-        0
-    };
+pub fn parse_line_ranges(input: &str) -> Result<Vec<ERange<usize>>, ParseError> {
+    let start = if input.starts_with('-') { 1 } else { 0 };
     let tokens = match lex(&input[start..]) {
         Ok(tokens) => tokens,
         Err(s) => {

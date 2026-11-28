@@ -8,12 +8,12 @@ fn preprocess_args(raw_args: impl IntoIterator<Item = OsString>) -> Vec<OsString
     for arg in raw_args {
         if let Some(s) = arg.to_str() {
             let mut cs = s.chars();
-            seen = seen || cs.nth(0) == Some('s') && cs.nth(1).unwrap_or('-').is_ascii_digit();
+            seen = seen || s.starts_with('-') && cs.nth(1).unwrap_or('-').is_ascii_digit();
         }
         result.push(arg)
     }
     if !seen {
-        result.insert(1, OsString::from("-1,"));
+        result.insert(1, OsString::from("-1:"));
     }
     result
 }

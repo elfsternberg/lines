@@ -1,11 +1,12 @@
 pub mod args;
+pub mod erange;
 pub mod line_args_parser;
 use args::Args;
 
+use crate::erange::ERange;
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
-use std::range::Range;
 
 type LinesResult<T> = Result<T, Box<dyn Error>>;
 
@@ -17,7 +18,7 @@ pub fn open(filename: &str) -> LinesResult<Box<dyn BufRead>> {
 }
 
 struct Lines<'a> {
-    ranges: &'a Vec<Range<usize>>,
+    ranges: &'a Vec<ERange<usize>>,
     line_separator: u8,
 }
 
@@ -28,7 +29,7 @@ enum ReadState {
 }
 
 impl<'a> Lines<'a> {
-    pub fn new(ranges: &'a Vec<Range<usize>>, nulls: bool) -> Self {
+    pub fn new(ranges: &'a Vec<ERange<usize>>, nulls: bool) -> Self {
         let line_separator = if nulls { b'\0' } else { b'\n' };
         Lines {
             ranges,
@@ -37,7 +38,7 @@ impl<'a> Lines<'a> {
     }
 
     pub fn run(&mut self, mut reader: impl BufRead) -> LinesResult<()> {
-        let mut line = 0;
+        let mut line: usize = 0;
         let mut linebuf = Vec::with_capacity(1024);
         if Self::read_line(&mut reader, &mut linebuf)? == ReadState::Done {
             return Ok(());
@@ -80,7 +81,7 @@ impl<'a> Lines<'a> {
 
 pub fn run(args: Args) -> LinesResult<()> {
     let mut ranges = args.ranges;
-    ranges.sort_by_key(|k| k.start);
+    ranges.sort();
 
     let mut lines = Lines::new(&ranges, args.zero);
 
