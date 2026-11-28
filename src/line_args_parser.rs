@@ -1,7 +1,6 @@
-use crate::erange::ERange;
+use crate::span::Span;
 use std::fmt::Display;
 use std::iter::Peekable;
-use std::ops::RangeBounds;
 
 /*
  * number = INTEGER;
@@ -29,12 +28,6 @@ impl Display for ParseError {
 }
 
 impl std::error::Error for ParseError {}
-
-#[derive(Clone, Debug)]
-pub struct Span {
-    start: usize,
-    end: Option<usize>,
-}
 
 fn lex_number<T: Iterator<Item = char>>(
     c: char,
@@ -96,10 +89,6 @@ struct Parser {
     tokens: Vec<Token>,
 }
 
-pub fn to_bounds<T: Clone + Ord, R: RangeBounds<T>>(r: R) -> ERange<T> {
-    ERange::new(r.start_bound().cloned(), r.end_bound().cloned())
-}
-
 pub fn span(start: usize, end: Option<usize>) -> Result<Span, ParseError> {
     Ok(Span { start, end })
 }
@@ -136,16 +125,16 @@ impl Parser {
 
         let op = *self.peek();
         match op {
-            Token::Separator | Token::Eof => span(start, Some(start + 1)),
+            Token::Separator | Token::Eof => span(start, Some(start)),
             Token::Sequencer => {
                 self.advance();
                 match *self.peek() {
                     Token::Number(end) => {
                         self.advance();
                         if end < start {
-                            span(end, Some(start + 1))
+                            span(end, Some(start))
                         } else {
-                            span(start, Some(end + 1))
+                            span(start, Some(end))
                         }
                     }
                     Token::Eof => span(start, None),
@@ -157,7 +146,7 @@ impl Parser {
                 match *self.peek() {
                     Token::Number(end) => {
                         self.advance();
-                        span(start, Some(start + end + 1))
+                        span(start, Some(start + end))
                     }
                     _ => Err(ParseError(format!("expected a number at end {}", self.pos))),
                 }
@@ -193,6 +182,10 @@ pub fn parse_line_ranges(input: &str) -> Result<Vec<Span>, ParseError> {
 mod tests {
     use super::*;
 
+    pub fn samp(start: usize, end: Option<usize>) -> Span {
+        Span { start, end }
+    }
+
     #[test]
     fn lex_empty() {
         let tokens = lex("").unwrap();
@@ -226,7 +219,10 @@ mod tests {
     #[test]
     fn lex_bad_char() {
         let tokens = lex("?");
-        assert_eq!(tokens, Err("unexpected character ?".to_string()));
+        assert_eq!(
+            tokens,
+            Err(ParseError("unexpected character ?".to_string()))
+        );
     }
 
     #[test]
@@ -238,36 +234,35 @@ mod tests {
     #[test]
     fn parse_one_line() {
         let result = parse_line_ranges("40").unwrap();
-        dbg!(&result);
-        assert_eq!(result, [to_bounds(40..41)]);
+        assert_eq!(result, [samp(40, Some(40))]);
     }
 
     #[test]
     fn parse_two_lines() {
         let result = parse_line_ranges("40,50").unwrap();
         dbg!(&result);
-        assert_eq!(result, [to_bounds(40..41), to_bounds(50..51)]);
+        assert_eq!(result, [samp(40, Some(40)), samp(50, Some(50))]);
     }
 
     #[test]
     fn parse_sequence() {
         let result = parse_line_ranges("40:50").unwrap();
         dbg!(&result);
-        assert_eq!(result, [to_bounds(40..51)]);
+        assert_eq!(result, [samp(40, Some(50))]);
     }
 
     #[test]
     fn parse_reversed_sequence() {
         let result = parse_line_ranges("50:40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [to_bounds(40..51)]);
+        assert_eq!(result, [samp(40, Some(50))]);
     }
 
     #[test]
     fn parse_range() {
         let result = parse_line_ranges("50+40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [to_bounds(50..91)]);
+        assert_eq!(result, [samp(50, Some(90))]);
     }
 
     #[test]
@@ -276,7 +271,14 @@ mod tests {
         dbg!(&result);
         assert_eq!(
             result,
-            [to_bounds(50..91), to_bounds(10..21), to_bounds(4..5)]
+            [samp(50, Some(90)), samp(10, Some(20)), samp(4, Some(4))]
         );
+
+        // Border guards
+        assert!(result[0].contains(55));
+        assert!(result[0].contains(50));
+        assert!(result[0].contains(90));
+        assert!(!result[0].contains(49));
+        assert!(!result[0].contains(91));
     }
 }

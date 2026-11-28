@@ -1,5 +1,5 @@
-use crate::erange::ERange;
 use crate::line_args_parser::parse_line_ranges;
+use crate::span::Span;
 use clap::Parser;
 
 const CUSTOM_TEMPLATE: &str = "\
@@ -38,7 +38,7 @@ pub struct Args {
         value_parser = parse_line_ranges,
         help = "Lines to output: -N for one line, -N,M for different lines, -N:M for a range, -N+K for a sequence",
     )]
-    pub ranges: ::std::vec::Vec<ERange<usize>>,
+    pub ranges: ::std::vec::Vec<Span>,
 
     #[arg(
         value_name = "FILE",

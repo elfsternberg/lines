@@ -1,9 +1,10 @@
 pub mod args;
-pub mod erange;
 pub mod line_args_parser;
+pub mod span;
+
 use args::Args;
 
-use crate::erange::ERange;
+use crate::span::Span;
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
@@ -18,7 +19,7 @@ pub fn open(filename: &str) -> LinesResult<Box<dyn BufRead>> {
 }
 
 struct Lines<'a> {
-    ranges: &'a Vec<ERange<usize>>,
+    ranges: &'a Vec<Span>,
     line_separator: u8,
 }
 
@@ -29,7 +30,7 @@ enum ReadState {
 }
 
 impl<'a> Lines<'a> {
-    pub fn new(ranges: &'a Vec<ERange<usize>>, nulls: bool) -> Self {
+    pub fn new(ranges: &'a Vec<Span>, nulls: bool) -> Self {
         let line_separator = if nulls { b'\0' } else { b'\n' };
         Lines {
             ranges,
@@ -48,7 +49,7 @@ impl<'a> Lines<'a> {
 
         loop {
             line += 1;
-            if self.ranges.iter().any(|x| x.contains(&line)) {
+            if self.ranges.iter().any(|x| x.contains(line)) {
                 self.write_line(&mut writer, &linebuf)?;
             }
 
