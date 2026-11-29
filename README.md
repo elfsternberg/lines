@@ -2,7 +2,7 @@
 
 ![Language: Rust](https://img.shields.io/badge/language-Rust-green)
 ![Topic: Study](https://img.shields.io/badge/topic-Study-red)
-#[Topic: Command-Line Tools](https://img.shields.io/badge/topic-CLI-green)
+![Topic: Command-Line Tools](https://img.shields.io/badge/topic-CLI-green)
 
 `lines` is a simple program that takes a collection of line numbers, or sequences of line numbers,
 and prints them to the console.  
