@@ -1,9 +1,0 @@
-Straße
-ΣΊΣΥΦΟΣ
-Привет
-Kelvin
-I
-ı
-İ
-café
-café

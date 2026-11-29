@@ -5,26 +5,20 @@ use std::fs;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 struct Test {
-    input: &'static str,
-    out: &'static str,
+    input: String,
+    out: String,
 }
 
 const PRG: &str = "lines";
 
-const EMPTY: Test = Test {
-    input: "tests/inputs/empty.txt",
-    out: "tests/expected/empty.txt",
-};
+fn alpha(expected: &str) -> Test {
+    let out = format!("tests/expected/{}", expected);
 
-const ONELINE: Test = Test {
-    input: "tests/inputs/one.txt",
-    out: "tests/expected/one.txt",
-};
-
-const LONGER: Test = Test {
-    input: "tests/inputs/two.txt",
-    out: "tests/expected/two.txt",
-};
+    Test {
+        input: "tests/inputs/alpha.txt".to_string(),
+        out,
+    }
+}
 
 fn gen_bad_file() -> String {
     loop {
@@ -39,9 +33,9 @@ fn gen_bad_file() -> String {
 
 // Helper function
 fn run(test: &Test, args: &[&str]) -> TestResult {
-    let expected = fs::read_to_string(test.out)?;
+    let expected = fs::read_to_string(&test.out)?;
     Command::cargo_bin(PRG)?
-        .arg(test.input)
+        .arg(&test.input)
         .args(args)
         .assert()
         .success()
@@ -50,8 +44,8 @@ fn run(test: &Test, args: &[&str]) -> TestResult {
 }
 
 fn run_stdin(test: &Test, args: &[&str]) -> TestResult {
-    let input = fs::read_to_string(test.input)?;
-    let expected = fs::read_to_string(test.out)?;
+    let input = fs::read_to_string(&test.input)?;
+    let expected = fs::read_to_string(&test.out)?;
     Command::cargo_bin(PRG)?
         .args(args)
         .write_stdin(input)
@@ -63,96 +57,127 @@ fn run_stdin(test: &Test, args: &[&str]) -> TestResult {
 
 #[test]
 fn empty() -> TestResult {
-    run(&EMPTY, &[])
+    let empty_test: Test = Test {
+        input: "tests/inputs/empty.txt".to_string(),
+        out: "tests/expected/empty.txt".to_string(),
+    };
+    run(&empty_test, &[])
 }
 
 #[test]
 fn empty_stdin() -> TestResult {
-    run_stdin(&EMPTY, &[])
+    let empty_test: Test = Test {
+        input: "tests/inputs/empty.txt".to_string(),
+        out: "tests/expected/empty.txt".to_string(),
+    };
+
+    run_stdin(&empty_test, &[])
 }
 
-// // --------------------------------------------------
-// #[test]
-// fn one() -> TestResult {
-//     run(&ONE)
-// }
-//
-// #[test]
-// fn one_count() -> TestResult {
-//     run_count(&ONE)
-// }
-//
-// #[test]
-// fn one_stdin() -> TestResult {
-//     run_stdin(&ONE)
-// }
-//
-// #[test]
-// fn one_stdin_count() -> TestResult {
-//     run_stdin_count(&ONE)
-// }
-//
-// // --------------------------------------------------
-//
-// #[test]
-// fn two() -> TestResult {
-//     run(&TWO)
-// }
-//
-// #[test]
-// fn two_count() -> TestResult {
-//     run_count(&TWO)
-// }
-//
-// #[test]
-// fn two_stdin() -> TestResult {
-//     run_stdin(&TWO)
-// }
-//
-// #[test]
-// fn two_stdin_count() -> TestResult {
-//     run_stdin_count(&TWO)
-// }
-//
-// // --------------------------------------------------
-// #[test]
-// fn three() -> TestResult {
-//     run(&THREE)
-// }
-//
-// #[test]
-// fn three_count() -> TestResult {
-//     run_count(&THREE)
-// }
-//
-// #[test]
-// fn three_stdin() -> TestResult {
-//     run_stdin(&THREE)
-// }
-//
-// #[test]
-// fn three_stdin_count() -> TestResult {
-//     run_stdin_count(&THREE)
-// }
-// //
-// // --------------------------------------------------
-// #[test]
-// fn skip() -> TestResult {
-//     run(&SKIP)
-// }
-//
-// #[test]
-// fn skip_count() -> TestResult {
-//     run_count(&SKIP)
-// }
-//
-// #[test]
-// fn skip_stdin() -> TestResult {
-//     run_stdin(&SKIP)
-// }
-//
-// #[test]
-// fn skip_stdin_count() -> TestResult {
-//     run_stdin_count(&SKIP)
-// }
-//
+#[test]
+fn no_args() -> TestResult {
+    run(&alpha("all.txt"), &[])
+}
+
+#[test]
+fn overargs() -> TestResult {
+    run(&alpha("overargs.txt"), &["-n", "13+40"])
+}
+
+#[test]
+fn simple() -> TestResult {
+    run(&alpha("simple.txt"), &["-n", "6", "-n", "15"])
+}
+
+#[test]
+fn deprecated_simple() -> TestResult {
+    run(&alpha("simple.txt"), &["-6", "-15"])
+}
+
+#[test]
+fn deprecated_pair() -> TestResult {
+    run(&alpha("simple.txt"), &["-6,15"])
+}
+
+#[test]
+fn no_args_stdin() -> TestResult {
+    run_stdin(&alpha("all.txt"), &[])
+}
+
+#[test]
+fn overargs_stdin() -> TestResult {
+    run_stdin(&alpha("overargs.txt"), &["-n", "13+40"])
+}
+
+#[test]
+fn simple_stdin() -> TestResult {
+    run_stdin(&alpha("simple.txt"), &["-n", "6", "-n", "15"])
+}
+
+#[test]
+fn deprecated_simple_stdin() -> TestResult {
+    run_stdin(&alpha("simple.txt"), &["-6", "-15"])
+}
+
+#[test]
+fn deprecated_pair_stdin() -> TestResult {
+    run_stdin(&alpha("simple.txt"), &["-6,15"])
+}
+
+#[test]
+fn sequence() -> TestResult {
+    run(&alpha("sample.txt"), &["-n", "3:6"])
+}
+
+#[test]
+fn range() -> TestResult {
+    run(&alpha("sample.txt"), &["-n", "3+3"])
+}
+
+#[test]
+fn deprecated_sequence() -> TestResult {
+    run(&alpha("sample.txt"), &["-3:6"])
+}
+
+#[test]
+fn deprecated_range() -> TestResult {
+    run(&alpha("sample.txt"), &["-n3+3"])
+}
+
+#[test]
+fn sequence_stdin() -> TestResult {
+    run(&alpha("sample.txt"), &["-n", "3:6"])
+}
+
+#[test]
+fn range_stdin() -> TestResult {
+    run(&alpha("sample.txt"), &["-n", "3+3"])
+}
+
+#[test]
+fn deprecated_sequence_stdin() -> TestResult {
+    run(&alpha("sample.txt"), &["-3:6"])
+}
+
+#[test]
+fn deprecated_range_stdin() -> TestResult {
+    run(&alpha("sample.txt"), &["-3+3"])
+}
+
+#[test]
+fn perfile() -> TestResult {
+    let expected = fs::read_to_string("tests/expected/perfile.txt")?;
+    Command::cargo_bin(PRG)?
+        .args([
+            "-p",
+            "-4",
+            "tests/inputs/alpha.txt",
+            "tests/inputs/alpha.txt",
+            "tests/inputs/alpha.txt",
+            "tests/inputs/alpha.txt",
+        ])
+        .assert()
+        .success()
+        .stdout(expected);
+    Ok(())
+}
