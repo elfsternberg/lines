@@ -1,6 +1,5 @@
 use assert_cmd::Command;
 use rand::distr::{Alphanumeric, SampleString};
-use std::ffi::OsStr;
 use std::fs;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

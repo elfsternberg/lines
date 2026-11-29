@@ -60,12 +60,18 @@ pub struct Args {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::preprocess_args::preprocess_args;
+
+    use super::*;
+
     use std::ffi::{OsStr, OsString};
 
     fn os_vec<S: AsRef<OsStr>>(args: &[S]) -> Vec<OsString> {
         args.iter().map(|s| s.as_ref().to_os_string()).collect()
+    }
+
+    fn sp(start: usize, end: Option<usize>) -> Span {
+        Span { start, end }
     }
 
     #[test]
@@ -89,36 +95,36 @@ mod tests {
         assert!(config.zero);
         assert!(!config.perfile);
         assert_eq!(config.files, vec!["-"]);
-        assert_eq!(
-            config.ranges,
-            vec!(Span {
-                start: 1,
-                end: None
-            })
-        );
+        assert_eq!(config.ranges, vec![sp(1, None)]);
     }
 
     #[test]
     fn simple_lines() {
         let config = Args::parse_from(os_vec(&["", "-n", "4"]));
-        assert_eq!(
-            config.ranges,
-            vec!(Span {
-                start: 4,
-                end: Some(4)
-            })
-        );
+        assert_eq!(config.ranges, vec![sp(4, Some(4))]);
     }
 
     #[test]
     fn deprecated_lines() {
-        let config = Args::parse_from(os_vec(&["", "-4"]));
-        assert_eq!(
-            config.ranges,
-            vec!(Span {
-                start: 4,
-                end: Some(4)
-            })
-        );
+        let config = Args::parse_from(preprocess_args(os_vec(&["", "-4"])));
+        assert_eq!(config.ranges, vec![sp(4, Some(4))]);
+    }
+
+    #[test]
+    fn deprecated_pair() {
+        let config = Args::parse_from(preprocess_args(os_vec(&["", "-4", "-5"])));
+        assert_eq!(config.ranges, vec![sp(4, Some(4)), sp(5, Some(5))]);
+    }
+
+    #[test]
+    fn deprecated_sequence() {
+        let config = Args::parse_from(preprocess_args(os_vec(&["", "-4:8", "-5"])));
+        assert_eq!(config.ranges, vec![sp(4, Some(8)), sp(5, Some(5))]);
+    }
+
+    #[test]
+    fn deprecated_range() {
+        let config = Args::parse_from(preprocess_args(os_vec(&["", "-4+8", "-5"])));
+        assert_eq!(config.ranges, vec![sp(4, Some(12)), sp(5, Some(5))]);
     }
 }
