@@ -1,5 +1,6 @@
 pub mod args;
 pub mod line_args_parser;
+pub mod preprocess_args;
 pub mod span;
 
 use args::Args;
@@ -21,6 +22,8 @@ pub fn open(filename: &str) -> LinesResult<Box<dyn BufRead>> {
 struct Lines<'a> {
     ranges: &'a Vec<Span>,
     line_separator: u8,
+    reset: bool,
+    line: usize,
 }
 
 #[derive(PartialEq, Eq)]
@@ -30,30 +33,41 @@ enum ReadState {
 }
 
 impl<'a> Lines<'a> {
-    pub fn new(ranges: &'a Vec<Span>, nulls: bool) -> Self {
+    pub fn new(ranges: &'a Vec<Span>, nulls: bool, reset: bool) -> Self {
         let line_separator = if nulls { b'\0' } else { b'\n' };
         Lines {
             ranges,
             line_separator,
+            reset,
+            line: 0,
         }
     }
 
     pub fn run(&mut self, mut reader: impl BufRead) -> LinesResult<()> {
-        let mut line: usize = 0;
+        if self.reset {
+            self.line = 0;
+        }
+        let maxline = self.maxline();
         let mut linebuf = Vec::with_capacity(1024);
-        if Self::read_line(&mut reader, &mut linebuf)? == ReadState::Done {
+        if self.read_line(&mut reader, &mut linebuf)? == ReadState::Done {
             return Ok(());
         }
         let stdout = io::stdout();
         let mut writer = stdout.lock();
 
         loop {
-            line += 1;
-            if self.ranges.iter().any(|x| x.contains(line)) {
+            self.line += 1;
+
+            // Terminate early if there are no more requests for lines beyond this point.
+            if let Some(m) = maxline && self.line > m {
+                break;
+            }
+
+            if self.ranges.iter().any(|x| x.contains(self.line)) {
                 self.write_line(&mut writer, &linebuf)?;
             }
 
-            match Self::read_line(&mut reader, &mut linebuf)? {
+            match self.read_line(&mut reader, &mut linebuf)? {
                 ReadState::More => {}
                 ReadState::Done => break,
             }
@@ -61,21 +75,28 @@ impl<'a> Lines<'a> {
         Ok(())
     }
 
+    fn maxline(&self) -> Option<usize> {
+        if self.ranges.iter().any(|i| i.end.is_none()) {
+            return None;
+        }
+
+        // We know this is safe because we've already determined there are no `None`s in there.
+        Some(self.ranges.iter().map(|i| i.end.unwrap()).max().unwrap())
+    }
+
     fn write_line(&self, writer: &mut impl Write, buffer: &[u8]) -> LinesResult<()> {
-        let mut line_out = Vec::with_capacity(1024);
-        line_out.extend_from_slice(buffer);
-        line_out.push(self.line_separator);
-        writer.write_all(&line_out)?;
+        writer.write_all(buffer)?;
+        writer.write_all(&[self.line_separator])?;
         Ok(())
     }
 
-    fn read_line(reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> LinesResult<ReadState> {
+    fn read_line(&self, reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> LinesResult<ReadState> {
         buffer.clear();
-        let bytes_read = reader.read_until(b'\n', buffer)?;
+        let bytes_read = reader.read_until(self.line_separator, buffer)?;
         if bytes_read == 0 {
             return Ok(ReadState::Done);
         }
-        let _ = buffer.pop_if(|last| *last == b'\n');
+        let _ = buffer.pop_if(|last| *last == self.line_separator);
         Ok(ReadState::More)
     }
 }
@@ -84,13 +105,15 @@ pub fn run(args: Args) -> LinesResult<()> {
     let mut ranges = args.ranges;
     ranges.sort();
 
-    let mut lines = Lines::new(&ranges, args.zero);
+    let mut lines = Lines::new(&ranges, args.zero, args.perfile);
 
     for filename in args.files {
-        let mut filehandle = if filename == "-" {
-            Box::new(BufReader::new(io::stdin()))
-        } else {
-            open(&filename)?
+        let mut filehandle = match open(&filename) {
+            Ok(handle) => handle,
+            Err(_) => {
+                eprintln!("Could not open {} for reading", filename);
+                continue;
+            }
         };
         lines.run(&mut filehandle)?;
     }

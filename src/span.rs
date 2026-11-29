@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::fmt;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Span {
@@ -25,5 +26,19 @@ impl Ord for Span {
 impl PartialOrd for Span {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
+    }
+}
+
+impl fmt::Display for Span {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(end) = self.end {
+            if self.start == end {
+                write!(f, "{}", self.start)
+            } else {
+                write!(f, "{}:{}", self.start, end)
+            }
+        } else {
+            write!(f, "{}:", self.start)
+        }
     }
 }

@@ -11,7 +11,7 @@ Prior to the existence of `lines`, your choices were: some awkward combination o
 or using a more powerful tool like `sed` or `awk`, for example:
 
 ``` shell
-$ awk 'NR=5 || NR=12' file.txt  # Prints the 5th and 12th lines
+$ awk 'NR==5 || NR==12' file.txt  # Prints the 5th and 12th lines
 $ sed -n '5p;12p' file.txt      # Prints the 5th and 12th lines
 ```
 
@@ -25,10 +25,26 @@ $ lines -5:12,18:20     # Prints lines 5 through 12 (inclusive) and lines 18 thr
 $ lines -5+7,18+2       # Prints lines 5 through 12 and lines 18 through 20
 ```
 
+Regardless of the order of arguments on the command line, the lines will be output in the order they
+appear in the file. `-n 8,5` will print line 5, then line 8.
+
+Running `lines` with no arguments is basically just `cat`: it will output the whole file.
+
+## Options
+
+- `-n 10`: Print out the 10th line of a file.
+- `-n 10:20`: Print out lines 10 through 20 of a file (inclusive). Note: this is 11 lines.
+- `-n 10+9`: Print out lines 10 through 19 of a file (inclusive). Note: this is 10 lines.
+- `-z`: Input and output uses nulls instead of newlines as line separators.
+- `-p`: Normally, the line-number comparison is over the whole input stream. This argument changes
+  that to a per-file basis. For example, `-p -n 4` will print out the fourth line of each file.
+
 ## Disclaimer
 
-No AI was used to write this code, although wherever Github's Copilot gave out useful advice, I have
-taken it.
+I typed in every line in this repository, but every search for documentation included some AI advice
+(and I often can't tell sometimes if a website was written by one of them these days). Some of that
+advice was useful, and where it was useful I have taken it. I intended this, after all, to be a
+learning experience.
 
 ## License
 

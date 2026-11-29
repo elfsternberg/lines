@@ -12,7 +12,6 @@ use std::iter::Peekable;
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Token {
     Number(usize),
-    Separator,
     Sequencer,
     Ranger,
     Eof,
@@ -62,11 +61,10 @@ fn lex(input: &str) -> Result<Vec<Token>, ParseError> {
             '0'..='9' => {
                 it.next();
                 let n = lex_number(c, &mut it)?;
+                if n == 0 {
+                    return Err(ParseError("0 is not part of any valid span".to_owned()));
+                }
                 result.push(Token::Number(n));
-            }
-            ',' => {
-                it.next();
-                result.push(Token::Separator);
             }
             ':' => {
                 it.next();
@@ -114,7 +112,7 @@ impl Parser {
         self.pos += 1;
     }
 
-    fn parse_range(&mut self) -> Result<Span, ParseError> {
+    pub fn parse_range(&mut self) -> Result<Span, ParseError> {
         let Token::Number(start) = *self.peek() else {
             return Err(ParseError(format!(
                 "expected a number at start {}",
@@ -124,8 +122,9 @@ impl Parser {
         self.advance();
 
         let op = *self.peek();
+        dbg!(op);
         match op {
-            Token::Separator | Token::Eof => span(start, Some(start)),
+            Token::Eof => span(start, Some(start)),
             Token::Sequencer => {
                 self.advance();
                 match *self.peek() {
@@ -157,25 +156,13 @@ impl Parser {
             ))),
         }
     }
-
-    fn parse_ranges(&mut self) -> Result<Vec<Span>, ParseError> {
-        let mut ranges = Vec::<Span>::new();
-        while !self.is_eof() {
-            let result = self.parse_range()?;
-            ranges.push(result);
-            if !self.is_eof() && self.peek() != &Token::Separator {
-                return Err(ParseError(format!("unexpected character at {}", self.pos)));
-            }
-            self.advance();
-        }
-        Ok(ranges)
-    }
 }
 
-pub fn parse_line_ranges(input: &str) -> Result<Vec<Span>, ParseError> {
-    let start = if input.starts_with('-') { 1 } else { 0 };
-    let tokens = lex(&input[start..])?;
-    Parser::new(tokens).parse_ranges()
+pub fn parse_line_ranges(input: &str) -> Result<Span, ParseError> {
+    dbg!(&input);
+    let tokens = lex(input)?;
+    dbg!(&tokens);
+    Parser::new(tokens).parse_range()
 }
 
 #[cfg(test)]
@@ -226,59 +213,55 @@ mod tests {
     }
 
     #[test]
-    fn parse_empty() {
-        let result = parse_line_ranges("").unwrap();
-        assert_eq!(result.len(), 0);
+    fn lex_bad_number() {
+        let tokens = lex("0");
+        assert_eq!(
+            tokens,
+            Err(ParseError("0 is not part of any valid span".to_string()))
+        );
     }
 
     #[test]
     fn parse_one_line() {
         let result = parse_line_ranges("40").unwrap();
-        assert_eq!(result, [samp(40, Some(40))]);
-    }
-
-    #[test]
-    fn parse_two_lines() {
-        let result = parse_line_ranges("40,50").unwrap();
-        dbg!(&result);
-        assert_eq!(result, [samp(40, Some(40)), samp(50, Some(50))]);
+        assert_eq!(result, samp(40, Some(40)));
     }
 
     #[test]
     fn parse_sequence() {
         let result = parse_line_ranges("40:50").unwrap();
-        dbg!(&result);
-        assert_eq!(result, [samp(40, Some(50))]);
+        assert_eq!(result, samp(40, Some(50)));
+    }
+
+    #[test]
+    fn parse_bad_sequence() {
+        let result = parse_line_ranges("0:50");
+        assert_eq!(
+            result,
+            Err(ParseError("0 is not part of any valid span".to_string()))
+        );
+    }
+
+    #[test]
+    fn parse_bad_end() {
+        let result = parse_line_ranges("40:0");
+        assert_eq!(
+            result,
+            Err(ParseError("0 is not part of any valid span".to_string()))
+        );
     }
 
     #[test]
     fn parse_reversed_sequence() {
         let result = parse_line_ranges("50:40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [samp(40, Some(50))]);
+        assert_eq!(result, samp(40, Some(50)));
     }
 
     #[test]
     fn parse_range() {
         let result = parse_line_ranges("50+40").unwrap();
         dbg!(&result);
-        assert_eq!(result, [samp(50, Some(90))]);
-    }
-
-    #[test]
-    fn parse_complex() {
-        let result = parse_line_ranges("50+40,10:20,4").unwrap();
-        dbg!(&result);
-        assert_eq!(
-            result,
-            [samp(50, Some(90)), samp(10, Some(20)), samp(4, Some(4))]
-        );
-
-        // Border guards
-        assert!(result[0].contains(55));
-        assert!(result[0].contains(50));
-        assert!(result[0].contains(90));
-        assert!(!result[0].contains(49));
-        assert!(!result[0].contains(91));
+        assert_eq!(result, samp(50, Some(90)));
     }
 }

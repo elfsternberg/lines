@@ -1,6 +1,6 @@
 PREFIX ?= $(HOME)/.local
 MANDIR ?= $(PREFIX)/share/man/man1
-BIN_NAME = lines 
+BIN_NAME = lines
 
 install:
 	cargo install --path . --root $(PREFIX)

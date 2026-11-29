@@ -1,22 +1,6 @@
 use clap::Parser;
 use lines::args::Args;
-use std::ffi::OsString;
-
-fn preprocess_args(raw_args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
-    let mut result = Vec::new();
-    let mut seen = false;
-    for arg in raw_args {
-        if let Some(s) = arg.to_str() {
-            let mut cs = s.chars();
-            seen = seen || s.starts_with('-') && cs.nth(1).unwrap_or('-').is_ascii_digit();
-        }
-        result.push(arg)
-    }
-    if !seen {
-        result.insert(1, OsString::from("-1:"));
-    }
-    result
-}
+use lines::preprocess_args::preprocess_args;
 
 fn main() {
     let raw_args = std::env::args_os();
