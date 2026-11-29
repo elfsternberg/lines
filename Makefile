@@ -1,4 +1,4 @@
-PREFIX ?= $(HOME)/.local
+PREFIX ?= /usr/local
 MANDIR ?= $(PREFIX)/share/man/man1
 BIN_NAME = lines
 

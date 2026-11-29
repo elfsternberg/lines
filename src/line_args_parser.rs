@@ -122,7 +122,6 @@ impl Parser {
         self.advance();
 
         let op = *self.peek();
-        dbg!(op);
         match op {
             Token::Eof => span(start, Some(start)),
             Token::Sequencer => {
@@ -159,9 +158,7 @@ impl Parser {
 }
 
 pub fn parse_line_ranges(input: &str) -> Result<Span, ParseError> {
-    dbg!(&input);
     let tokens = lex(input)?;
-    dbg!(&tokens);
     Parser::new(tokens).parse_range()
 }
 
@@ -254,14 +251,12 @@ mod tests {
     #[test]
     fn parse_reversed_sequence() {
         let result = parse_line_ranges("50:40").unwrap();
-        dbg!(&result);
         assert_eq!(result, samp(40, Some(50)));
     }
 
     #[test]
     fn parse_range() {
         let result = parse_line_ranges("50+40").unwrap();
-        dbg!(&result);
         assert_eq!(result, samp(50, Some(90)));
     }
 }
