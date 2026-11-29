@@ -19,16 +19,19 @@ I wanted something more straightforward, more "do one thing and do it well," mor
 `lines` is about as straightforward as it gets:
 
 ``` shell
-$ lines -5 file.txt     # Prints the fifth line
-$ lines -5,12 file.txt  # Prints the fifth and 12th lines
-$ lines -5:12,18:20     # Prints lines 5 through 12 (inclusive) and lines 18 through 20 (inclusive)
-$ lines -5+7,18+2       # Prints lines 5 through 12 and lines 18 through 20
+$ lines -5 file.txt           # Prints the fifth line
+$ lines -5,12 file.txt        # Prints the fifth and 12th lines
+$ lines -5:12,18:20 file.txt  # Prints lines 5 through 12 (inclusive) and lines 18 through 20 (inclusive)
+$ lines -5+7,18+2 file.txt    # Prints lines 5 through 12 and lines 18 through 20
 ```
 
 Regardless of the order of arguments on the command line, the lines will be output in the order they
 appear in the file. `-n 8,5` will print line 5, then line 8.
 
 Running `lines` with no arguments is basically just `cat`: it will output the whole file.
+
+If it has specific line numbers, it will exit when the last line specified has been read, so `lines
+-5` on a million-line file will exit after reading the sixth line.
 
 ## Options
 
